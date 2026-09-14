@@ -1,0 +1,896 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Physics Module: Moments</title>
+    
+    <!-- MathJax for rendering LaTeX formulas -->
+    <script>
+        MathJax = {
+            tex: {
+                inlineMath: [['$', '$'], ['\\(', '\\)']],
+                displayMath: [['$$', '$$'], ['\\[', '\\]']]
+            }
+        };
+    </script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    
+    <style>
+        /* STREAMING_CHUNK: Base Variables and Styling */
+        :root {
+            --deep-blue: #0A1931;
+            --darker-blue: #050C18;
+            --yellow: #FFC900;
+            --white: #FFFFFF;
+            --off-white: #EAEAEA;
+            --acw-color: #2ed573; /* Green for anticlockwise */
+            --cw-color: #ff4757;  /* Red for clockwise */
+            --font-main: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background-color: var(--deep-blue);
+            color: var(--off-white);
+            font-family: var(--font-main);
+            line-height: 1.6;
+            overflow-x: hidden;
+        }
+
+        h1, h2, h3, h4 {
+            color: var(--yellow);
+            font-weight: 700;
+            margin-bottom: 1rem;
+        }
+
+        p {
+            margin-bottom: 1.2rem;
+            font-size: 1.1rem;
+        }
+
+        a {
+            color: var(--yellow);
+            text-decoration: none;
+            transition: color 0.3s;
+        }
+
+        a:hover {
+            color: var(--white);
+        }
+
+        /* STREAMING_CHUNK: Menu Navigation */
+        #menu-toggle {
+            display: none;
+        }
+
+        .menu-btn {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            z-index: 1000;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            padding: 10px;
+            background-color: rgba(5, 12, 24, 0.8);
+            border-radius: 5px;
+            border: 1px solid var(--yellow);
+        }
+
+        .menu-btn span {
+            display: block;
+            width: 30px;
+            height: 3px;
+            background-color: var(--yellow);
+            transition: 0.4s;
+        }
+
+        .sidebar {
+            position: fixed;
+            top: 0;
+            left: -300px;
+            width: 300px;
+            height: 100vh;
+            background-color: var(--darker-blue);
+            box-shadow: 2px 0 15px rgba(0,0,0,0.5);
+            transition: 0.4s ease;
+            z-index: 999;
+            padding-top: 80px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        .sidebar ul {
+            list-style: none;
+            flex-grow: 1;
+        }
+
+        .sidebar ul li {
+            padding: 15px 30px;
+            border-bottom: 1px solid rgba(255, 201, 0, 0.1);
+        }
+
+        .sidebar ul li label {
+            color: var(--white);
+            font-size: 1.2rem;
+            cursor: pointer;
+            display: block;
+            transition: 0.3s;
+        }
+
+        .sidebar ul li label:hover {
+            color: var(--yellow);
+            transform: translateX(10px);
+        }
+
+        #menu-toggle:checked ~ .sidebar { left: 0; }
+        #menu-toggle:checked ~ .menu-btn span:nth-child(1) { transform: rotate(-45deg) translate(-6px, 6px); }
+        #menu-toggle:checked ~ .menu-btn span:nth-child(2) { opacity: 0; }
+        #menu-toggle:checked ~ .menu-btn span:nth-child(3) { transform: rotate(45deg) translate(-7px, -7px); }
+        #menu-toggle:checked ~ .main-content { transform: translateX(300px); }
+
+        /* STREAMING_CHUNK: Main Content Area Styling */
+        .main-content {
+            transition: 0.4s ease;
+            padding: 40px;
+            max-width: 1000px;
+            margin: 0 auto;
+            min-height: 100vh;
+        }
+
+        .section {
+            display: none;
+            animation: fadeIn 0.5s ease;
+        }
+
+        .section.active { display: block; }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .hero {
+            text-align: center;
+            padding-top: 10vh;
+        }
+
+        .hero h1 {
+            font-size: 3.5rem;
+            letter-spacing: 2px;
+            margin-bottom: 0.5rem;
+        }
+
+        .studio-tag {
+            display: inline-block;
+            background-color: var(--yellow);
+            color: var(--darker-blue);
+            padding: 5px 15px;
+            font-weight: bold;
+            font-size: 1.2rem;
+            border-radius: 20px;
+            margin-top: 20px;
+            box-shadow: 0 4px 10px rgba(255, 201, 0, 0.3);
+        }
+
+        .content-card {
+            background-color: var(--darker-blue);
+            padding: 30px;
+            border-radius: 10px;
+            border-left: 5px solid var(--yellow);
+            margin-bottom: 30px;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.3);
+            /* Prevents formulas/long text from overflowing */
+            overflow-x: auto;
+            word-wrap: break-word;
+        }
+
+        .mark-scheme {
+            background-color: rgba(255, 255, 255, 0.05);
+            padding: 15px;
+            border-radius: 5px;
+            margin-top: 15px;
+            font-family: monospace;
+            color: var(--yellow);
+        }
+
+        .tip-box {
+            background-color: rgba(255, 201, 0, 0.08);
+            border: 2px dashed var(--yellow);
+            padding: 20px;
+            border-radius: 8px;
+            margin: 25px 0;
+            font-weight: 500;
+        }
+
+        /* STREAMING_CHUNK: Diagram Container Styling */
+        .diagram-container {
+            width: 100%;
+            background-color: var(--darker-blue);
+            border-radius: 12px;
+            padding: 20px;
+            margin: 30px 0;
+            display: flex;
+            justify-content: center;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        svg {
+            max-width: 100%;
+            height: auto;
+        }
+
+        /* STREAMING_CHUNK: Interactive Experiment Container Styling */
+        .interactive-container {
+            background-color: var(--darker-blue);
+            border: 2px solid var(--yellow);
+            border-radius: 12px;
+            padding: 40px;
+            text-align: center;
+            margin-top: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            overflow-x: auto;
+        }
+
+        .experiment-wrapper {
+            position: relative;
+            height: 400px;
+            margin: 20px 0;
+            display: flex;
+            justify-content: center;
+            align-items: flex-end;
+            padding-bottom: 120px;
+        }
+
+        .pivot-stand {
+            width: 0;
+            height: 0;
+            border-left: 35px solid transparent;
+            border-right: 35px solid transparent;
+            border-bottom: 60px solid var(--yellow);
+            position: absolute;
+            bottom: 120px;
+            z-index: 2;
+        }
+
+        .metre-rule {
+            width: 90%;
+            max-width: 800px;
+            height: 20px;
+            background-color: var(--white);
+            position: absolute;
+            bottom: 180px;
+            transform-origin: center center;
+            transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            z-index: 1;
+            border-radius: 3px;
+            background-image: repeating-linear-gradient(to right, 
+                transparent, transparent 9.5%, 
+                var(--darker-blue) 9.5%, var(--darker-blue) 10.5%);
+            box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+        }
+
+        .hanging-mass {
+            position: absolute;
+            width: 4px;
+            background-color: var(--off-white);
+            z-index: 0;
+            display: flex;
+            justify-content: center;
+        }
+
+        .mass-block {
+            position: absolute;
+            bottom: -50px;
+            width: 40px;
+            height: 50px;
+            border-radius: 5px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            font-weight: bold;
+            box-shadow: 2px 2px 5px rgba(0,0,0,0.5);
+            z-index: 3;
+        }
+        
+        /* STREAMING_CHUNK: Dynamic Arrows for Force and Distance */
+        .dist-arrow {
+            position: absolute;
+            top: -30px;
+            height: 3px;
+            z-index: 10;
+        }
+        .dist-arrow-acw { background-color: var(--acw-color); right: 50%; }
+        .dist-arrow-cw { background-color: var(--cw-color); left: 50%; }
+        
+        .dist-arrow::before, .dist-arrow::after {
+            content: '';
+            position: absolute;
+            top: -4px;
+            border-top: 5px solid transparent;
+            border-bottom: 5px solid transparent;
+        }
+        
+        .dist-arrow-acw::before { left: -2px; border-right: 8px solid var(--acw-color); }
+        .dist-arrow-acw::after { right: -2px; border-left: 8px solid var(--acw-color); }
+        .dist-arrow-cw::before { left: -2px; border-right: 8px solid var(--cw-color); }
+        .dist-arrow-cw::after { right: -2px; border-left: 8px solid var(--cw-color); }
+
+        .dist-label {
+            position: absolute;
+            top: -25px;
+            width: 100%;
+            text-align: center;
+            color: var(--white);
+            font-weight: bold;
+            font-size: 1rem;
+        }
+
+        .force-arrow {
+            position: absolute;
+            top: 55px;
+            width: 4px;
+            z-index: 2;
+            transition: height 0.2s;
+        }
+        .force-arrow-acw { background-color: var(--acw-color); }
+        .force-arrow-cw { background-color: var(--cw-color); }
+        
+        .arrow-head-down {
+            position: absolute;
+            bottom: -10px;
+            left: -6px;
+            border-left: 8px solid transparent;
+            border-right: 8px solid transparent;
+        }
+        .force-arrow-acw .arrow-head-down { border-top: 12px solid var(--acw-color); }
+        .force-arrow-cw .arrow-head-down { border-top: 12px solid var(--cw-color); }
+        
+        .force-label {
+            position: absolute;
+            left: 15px;
+            bottom: 5px;
+            color: var(--white);
+            font-weight: bold;
+            font-size: 1rem;
+            white-space: nowrap;
+        }
+
+        #mass1-line { background-color: var(--acw-color); }
+        #mass1-block { background-color: var(--acw-color); }
+        
+        #mass2-line { background-color: var(--cw-color); }
+        #mass2-block { background-color: var(--cw-color); }
+
+        /* STREAMING_CHUNK: Dashboard and Formula Block Styling */
+        .dashboard {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            margin-top: 20px;
+            background-color: rgba(255,255,255,0.05);
+            padding: 20px;
+            border-radius: 10px;
+        }
+
+        .control-panel {
+            text-align: left;
+            padding: 15px;
+            border-radius: 8px;
+        }
+
+        .panel-acw { border-left: 4px solid var(--acw-color); }
+        .panel-cw { border-left: 4px solid var(--cw-color); }
+        
+        .live-formula {
+            margin-top: 15px;
+            padding: 15px;
+            background: rgba(0,0,0,0.4);
+            border-radius: 8px;
+            font-family: monospace;
+            font-size: 1.15rem;
+            line-height: 1.8;
+            border: 1px solid rgba(255,255,255,0.1);
+            overflow-x: auto;
+        }
+
+        .control-panel label {
+            display: block;
+            margin-top: 15px;
+            font-weight: 600;
+            color: var(--yellow);
+        }
+
+        input[type=range] {
+            width: 100%;
+            margin: 15px 0;
+            -webkit-appearance: none;
+            background: transparent;
+        }
+
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 22px;
+            width: 22px;
+            border-radius: 50%;
+            background: var(--yellow);
+            cursor: pointer;
+            margin-top: -9px;
+            box-shadow: 0 0 10px rgba(255,201,0,0.5);
+        }
+
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            cursor: pointer;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 2px;
+        }
+
+        .status-display {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: var(--yellow);
+            margin-top: 20px;
+            min-height: 40px;
+        }
+
+        /* STREAMING_CHUNK: Radio Button Navigation Logic */
+        input[type="radio"][name="nav"] {
+            display: none;
+        }
+
+        #nav-home:checked ~ .main-content #sect-home { display: block; }
+        #nav-notes:checked ~ .main-content #sect-notes { display: block; }
+        #nav-examples:checked ~ .main-content #sect-examples { display: block; }
+        #nav-interactive:checked ~ .main-content #sect-interactive { display: block; }
+
+        #nav-home:checked ~ .main-content .section:not(#sect-home) { display: none; }
+        #nav-notes:checked ~ .main-content .section:not(#sect-notes) { display: none; }
+        #nav-examples:checked ~ .main-content .section:not(#sect-examples) { display: none; }
+        #nav-interactive:checked ~ .main-content .section:not(#sect-interactive) { display: none; }
+
+        /* Responsive Media Queries */
+        @media (max-width: 768px) {
+            .main-content { padding: 20px; padding-top: 80px; }
+            .hero h1 { font-size: 2.5rem; }
+            .dashboard { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Navigation state -->
+    <input type="radio" id="nav-home" name="nav" checked>
+    <input type="radio" id="nav-notes" name="nav">
+    <input type="radio" id="nav-examples" name="nav">
+    <input type="radio" id="nav-interactive" name="nav">
+
+    <!-- Hamburger menu state -->
+    <input type="checkbox" id="menu-toggle">
+    <label for="menu-toggle" class="menu-btn" title="Menu">
+        <span></span>
+        <span></span>
+        <span></span>
+    </label>
+
+    <!-- Sidebar Navigation -->
+    <div class="sidebar">
+        <ul>
+            <li><label for="nav-home" onclick="document.getElementById('menu-toggle').checked = false;">Main Page</label></li>
+            <li><label for="nav-notes" onclick="document.getElementById('menu-toggle').checked = false;">In-Depth Notes</label></li>
+            <li><label for="nav-examples" onclick="document.getElementById('menu-toggle').checked = false;">Worked Examples</label></li>
+            <li><label for="nav-interactive" onclick="document.getElementById('menu-toggle').checked = false;">Interactive Display</label></li>
+        </ul>
+        <div style="padding: 20px; text-align: center; color: var(--yellow); font-size: 0.95rem; font-weight: bold; border-top: 1px solid rgba(255,201,0,0.1);">
+            Made By K210209♤ Studios
+        </div>
+    </div>
+
+    <!-- STREAMING_CHUNK: Rendering Main Section structure -->
+    <div class="main-content">
+        
+        <!-- SECTION: HOME -->
+        <div id="sect-home" class="section active hero">
+            <h1>Turning Effects of Forces</h1>
+            <p>A Comprehensive Interactive Module covering the exact specifications of the Cambridge O Level Physics (5054) 2026-2028 Syllabus.</p>
+            <p>Access carefully researched notes, detailed worked examples with mark schemes, and an interactive simulation—all via the sidebar menu on the left.</p>
+            
+            <div class="studio-tag">Made By K210209♤ Studios</div>
+            
+            <div style="margin-top: 50px; text-align: left;" class="content-card">
+                <h2>Module Overview</h2>
+                <p>This resource references the official document <em>"697324-2026-2028-syllabus (3).pdf"</em> verbatim. Specifically covering:</p>
+                <ul>
+                    <li><strong>Section 1.5.5:</strong> Turning effect of forces, Moment definitions, and the Principle of Moments.</li>
+                    <li><strong>Section 1.5.6:</strong> Centre of gravity, experiments with plumb lines, and effects on stability.</li>
+                </ul>
+                <p style="margin-top: 15px; font-style: italic; color: var(--yellow);">Please use the hamburger menu on the top left to navigate through the topics.</p>
+            </div>
+        </div>
+
+        <!-- STREAMING_CHUNK: Rendering Notes Section -->
+        <!-- SECTION: NOTES -->
+        <div id="sect-notes" class="section">
+            <h1>In-Depth Notes: Moments & Equilibrium</h1>
+            
+            <div class="content-card">
+                <h2>1. What is a Moment?</h2>
+                <p>According to the <em>"697324-2026-2028-syllabus (3).pdf"</em>, you must be able to describe the moment of a force as a measure of its turning effect. When a force is applied to an object that is hinged or pivoted, it causes the object to rotate about that point. This rotational effect is called a <strong>moment</strong>.</p>
+                
+                <p>Everyday examples include pushing open a door (the hinges act as the pivot), using a spanner to loosen a nut, or two children playing on a seesaw.</p>
+                
+                <p>The quantitative definition is strictly defined as:</p>
+                <p style="text-align: center; font-size: 1.3rem; color: var(--yellow); margin: 20px 0;">
+                    $$ \text{Moment} = \text{Force (F)} \times \text{perpendicular distance from pivot (d)} $$
+                </p>
+                <p>The standard SI unit for a moment is the <strong>Newton-metre (Nm)</strong>. Since force is a vector, a moment also has a directional property related to rotation: it is categorized as either <em>Clockwise</em> or <em>Anticlockwise</em>.</p>
+
+                <!-- 2D SVG DIAGRAM showing Explicit Clockwise and Anticlockwise Diagonals -->
+                <div class="diagram-container">
+                    <svg viewBox="-250 -250 500 500" xmlns="http://www.w3.org/2000/svg">
+                        <defs>
+                            <marker id="arrow-cw" markerWidth="10" markerHeight="10" refX="5" refY="5" orient="auto-start-reverse">
+                                <path d="M 0 0 L 10 5 L 0 10 z" fill="#ff4757" />
+                            </marker>
+                            <marker id="arrow-acw" markerWidth="10" markerHeight="10" refX="5" refY="5" orient="auto-start-reverse">
+                                <path d="M 0 0 L 10 5 L 0 10 z" fill="#2ed573" />
+                            </marker>
+                        </defs>
+                        
+                        <!-- Central Pivot -->
+                        <circle cx="0" cy="0" r="12" fill="#FFC900" />
+                        <text x="-22" y="30" fill="#FFC900" font-family="sans-serif" font-size="14" font-weight="bold">PIVOT</text>
+                        
+                        <!-- Clockwise Diagonal (/) -->
+                        <line x1="-140" y1="140" x2="140" y2="-140" stroke="rgba(255,71,87,0.4)" stroke-width="6" stroke-linecap="round" />
+                        <text x="10" y="-155" fill="#ff4757" font-family="sans-serif" font-size="16" font-weight="bold">Clockwise Diagonal</text>
+                        
+                        <!-- CW Rotational Arcs -->
+                        <!-- From Top-Right curving down -->
+                        <path d="M 140 -140 A 198 198 0 0 1 140 140" fill="none" stroke="#ff4757" stroke-width="4" stroke-dasharray="8,4" marker-end="url(#arrow-cw)" />
+                        <!-- From Bottom-Left curving up -->
+                        <path d="M -140 140 A 198 198 0 0 1 -140 -140" fill="none" stroke="#ff4757" stroke-width="4" stroke-dasharray="8,4" marker-end="url(#arrow-cw)" />
+                        
+                        <!-- Anticlockwise Diagonal (\) -->
+                        <line x1="-140" y1="-140" x2="140" y2="140" stroke="rgba(46,213,115,0.4)" stroke-width="6" stroke-linecap="round" />
+                        <text x="-210" y="-155" fill="#2ed573" font-family="sans-serif" font-size="16" font-weight="bold">Anticlockwise Diagonal</text>
+                        
+                        <!-- ACW Rotational Arcs -->
+                        <!-- From Top-Left curving down -->
+                        <path d="M -140 -140 A 198 198 0 0 0 -140 140" fill="none" stroke="#2ed573" stroke-width="4" stroke-dasharray="8,4" marker-end="url(#arrow-acw)" />
+                        <!-- From Bottom-Right curving up -->
+                        <path d="M 140 140 A 198 198 0 0 0 140 -140" fill="none" stroke="#2ed573" stroke-width="4" stroke-dasharray="8,4" marker-end="url(#arrow-acw)" />
+                        
+                    </svg>
+                </div>
+                <p><em>Diagram 1.0: Forces on opposite diagonals create opposite turning effects. Forces acting perpendicular to the Clockwise Diagonal result in a clockwise turn, while forces acting perpendicular to the Anticlockwise Diagonal result in an anticlockwise turn.</em></p>
+            </div>
+
+            <div class="content-card">
+                <h2>2. The Principle of Moments</h2>
+                <p>When an object is perfectly balanced and not rotating, we say it is in equilibrium. The syllabus dictates you must "State and use the principle of moments for an object in equilibrium".</p>
+                <p><strong>The Principle of Moments states:</strong> For an object in equilibrium, the total clockwise moment about any pivot equals the total anticlockwise moment about that same pivot.</p>
+                <p style="text-align: center; color: var(--yellow);">$$ \sum \text{Clockwise Moments} = \sum \text{Anticlockwise Moments} $$</p>
+                
+                <div class="tip-box">
+                    <strong>Experimental Verification:</strong> To verify this principle, you suspend a uniform metre rule at its center so it balances perfectly (the pivot). You then hang known weights (forces) at specific measured distances from the pivot until the rule balances horizontally again. By calculating $F \times d$ for the weights on the left and comparing them to $F \times d$ on the right, you prove the principle.
+                </div>
+            </div>
+
+            <div class="content-card">
+                <h2>3. Centre of Gravity (Section 1.5.6)</h2>
+                <p>The <strong>centre of gravity</strong> is defined as the point through which the entire weight of an object is considered to act. For a uniform object (like a perfectly straight wooden ruler), this point is at its exact geometric centre.</p>
+                
+                <p>To determine the centre of gravity of an irregularly shaped plane lamina (a flat piece of card), you use a <strong>plumb line</strong>. Hang the lamina freely from a pin through one edge. Suspend a plumb line (a weight on a string) from the same pin. Draw a vertical line along the string. Repeat this from two other points on the lamina. The single point where all three lines intersect is the centre of gravity.</p>
+                
+                <p><strong>Stability:</strong> An object will topple if the vertical line drawn downwards from its centre of gravity falls completely outside its base. A low centre of gravity and a wide base increase an object's stability, reducing the chance that its weight will create a turning effect (moment) that causes it to tip over.</p>
+            </div>
+        </div>
+
+        <!-- STREAMING_CHUNK: Rendering Examples Section -->
+        <!-- SECTION: EXAMPLES -->
+        <div id="sect-examples" class="section">
+            <h1>Worked Examples</h1>
+            <p>Explore these carefully structured examples ranging from basic to advanced. Observe the mark scheme breakdowns to see how to maximize your score in exams.</p>
+
+            <div class="content-card">
+                <h2>Level: Easy (Calculating a single moment)</h2>
+                <p><strong>Question:</strong> A mechanic uses a wrench to tighten a bolt. He applies a force of $40\text{ N}$ at a perpendicular distance of $25\text{ cm}$ from the center of the bolt. Calculate the moment of the force.</p>
+                
+                <div class="tip-box">
+                    <strong>Pro-Tip:</strong> Never forget to convert your distances to standard SI units! Since the syllabus uses standard units, distances must be in meters ($m$) to obtain Newton-meters ($Nm$).
+                </div>
+
+                <p><strong>Step 1:</strong> Convert distance to meters. <br> $d = 25\text{ cm} = 0.25\text{ m}$</p>
+                <p><strong>Step 2:</strong> State the formula. <br> $M = F \times d$</p>
+                <p><strong>Step 3:</strong> Substitute and solve. <br> $M = 40\text{ N} \times 0.25\text{ m} = 10\text{ Nm}$</p>
+                
+                <div class="mark-scheme">
+                    [1 mark] Formula or correct substitution: 40 × 0.25<br>
+                    [1 mark] Correct numerical answer: 10<br>
+                    [1 mark] Correct unit: Nm
+                </div>
+            </div>
+
+            <div class="content-card">
+                <h2>Level: Medium (Principle of Moments)</h2>
+                <p><strong>Question:</strong> Two children sit on a uniform seesaw balanced at its center. Child A weighs $300\text{ N}$ and sits $1.5\text{ m}$ from the pivot. Child B weighs $450\text{ N}$. How far from the pivot must Child B sit for the seesaw to be in equilibrium?</p>
+                
+                <p><strong>Step 1:</strong> Identify the moments. <br>
+                Anticlockwise moment (Child A) = $F_A \times d_A = 300 \times 1.5$<br>
+                Clockwise moment (Child B) = $F_B \times d_B = 450 \times d_B$</p>
+                
+                <p><strong>Step 2:</strong> Apply the Principle of Moments. <br>
+                $\text{Total Anticlockwise} = \text{Total Clockwise}$<br>
+                $300 \times 1.5 = 450 \times d_B$</p>
+                
+                <p><strong>Step 3:</strong> Rearrange and solve. <br>
+                $450 = 450 \times d_B$<br>
+                $d_B = \frac{450}{450} = 1.0\text{ m}$</p>
+
+                <div class="mark-scheme">
+                    [1 mark] Equating moments: 300 × 1.5 = 450 × d<br>
+                    [1 mark] Correct calculation yielding: 1.0 m
+                </div>
+            </div>
+
+            <div class="content-card">
+                <h2>Level: Hard (Involving Weight of the Beam)</h2>
+                <p><strong>Question:</strong> A uniform metre rule is balanced at the $30\text{ cm}$ mark when a mass of $100\text{ g}$ is hung from the $5\text{ cm}$ mark. The acceleration of free fall $g = 9.8\text{ m/s}^2$ (as per syllabus section 1.2). Calculate the mass of the metre rule.</p>
+                
+                <div class="tip-box">
+                    <strong>Pro-Tip:</strong> The term "uniform" means the centre of gravity is at the exact center of the object. For a $100\text{ cm}$ rule, its weight acts perfectly downwards at the $50\text{ cm}$ mark. You must account for this weight acting as a turning force!
+                </div>
+
+                <p><strong>Step 1:</strong> Find the distances from the pivot (at 30 cm) for all forces.<br>
+                Distance for hanging mass ($d_1$): $30\text{ cm} - 5\text{ cm} = 25\text{ cm} = 0.25\text{ m}$<br>
+                Distance for rule's weight ($d_2$): $50\text{ cm} - 30\text{ cm} = 20\text{ cm} = 0.20\text{ m}$</p>
+
+                <p><strong>Step 2:</strong> Calculate the force of the hanging mass.<br>
+                Mass $= 100\text{ g} = 0.1\text{ kg}$<br>
+                $W = m \times g = 0.1 \times 9.8 = 0.98\text{ N}$</p>
+
+                <p><strong>Step 3:</strong> Set up the Principle of Moments equation.<br>
+                The weight of the mass creates an anticlockwise moment. The weight of the rule ($W_{rule}$) creates a clockwise moment.<br>
+                $0.98\text{ N} \times 0.25\text{ m} = W_{rule} \times 0.20\text{ m}$<br>
+                $0.245 = W_{rule} \times 0.20$<br>
+                $W_{rule} = \frac{0.245}{0.20} = 1.225\text{ N}$</p>
+
+                <p><strong>Step 4:</strong> Find the mass of the rule.<br>
+                $m = \frac{W}{g} = \frac{1.225}{9.8} = 0.125\text{ kg} = 125\text{ g}$</p>
+
+                <div class="mark-scheme">
+                    [1 mark] Placing weight of rule at 50 cm mark.<br>
+                    [1 mark] Finding correct perpendicular distances to pivot (25cm and 20cm).<br>
+                    [1 mark] Equating moments correctly (e.g. $0.98 \times 0.25 = W \times 0.20$).<br>
+                    [1 mark] Correct final mass with units: 0.125 kg (or 125 g).
+                </div>
+            </div>
+        </div>
+
+        <!-- STREAMING_CHUNK: Rendering Interactive Section HTML -->
+        <!-- SECTION: INTERACTIVE -->
+        <div id="sect-interactive" class="section">
+            <h1>Interactive Experiment</h1>
+            <h2>Verifying the Principle of Moments</h2>
+            <p>As stated in <strong>Syllabus Section 1.5.5</strong>, you must be able to describe an experiment to verify the principle of moments. Adjust the masses and positions on both sides of the pivot using the sliders below.</p>
+            
+            <div class="interactive-container">
+                
+                <!-- Visual Simulation Area -->
+                <div class="experiment-wrapper">
+                    <div class="pivot-stand"></div>
+                    
+                    <div class="metre-rule" id="metre-rule">
+                        <!-- Dynamic Distance Arrows (Inside the rule so they rotate) -->
+                        <div class="dist-arrow dist-arrow-acw" id="dist1-arrow">
+                            <span class="dist-label" id="dlabel1">0.30m</span>
+                        </div>
+                        <div class="dist-arrow dist-arrow-cw" id="dist2-arrow">
+                            <span class="dist-label" id="dlabel2">0.25m</span>
+                        </div>
+
+                        <!-- Left Mass System (Anticlockwise) -->
+                        <div class="hanging-mass" id="mass1-line" style="height: 60px; left: 20%; bottom: -60px;">
+                            <div class="mass-block" id="mass1-block">m₁</div>
+                            <!-- Dynamic Force Arrow attached to mass -->
+                            <div class="force-arrow force-arrow-acw" id="force1-arrow">
+                                <div class="arrow-head-down"></div>
+                                <span class="force-label" id="flabel1">4.9N</span>
+                            </div>
+                        </div>
+                        
+                        <!-- Right Mass System (Clockwise) -->
+                        <div class="hanging-mass" id="mass2-line" style="height: 60px; left: 75%; bottom: -60px;">
+                            <div class="mass-block" id="mass2-block">m₂</div>
+                            <!-- Dynamic Force Arrow attached to mass -->
+                            <div class="force-arrow force-arrow-cw" id="force2-arrow">
+                                <div class="arrow-head-down"></div>
+                                <span class="force-label" id="flabel2">5.9N</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="status-display" id="exp-status">
+                    Loading experiment...
+                </div>
+
+                <!-- Control Dashboard -->
+                <div class="dashboard">
+                    <!-- Left Side (Anticlockwise) Controls -->
+                    <div class="control-panel panel-acw">
+                        <h3 style="color: var(--acw-color);">Left Side (Anticlockwise)</h3>
+                        
+                        <label>Mass 1 (m₁): <span id="val-m1">0.5</span> kg</label>
+                        <input type="range" id="slider-m1" min="0.1" max="2.0" step="0.1" value="0.5">
+                        
+                        <label>Position on Rule: <span id="val-pos1">20</span> cm mark</label>
+                        <input type="range" id="slider-pos1" min="0" max="49" step="1" value="20">
+                        
+                        <div class="live-formula">
+                            <strong>M₁ = F₁ × d₁</strong><br>
+                            M₁ = <span id="f-val1">4.90</span> N × <span id="d-val1">0.30</span> m<br>
+                            <span style="color:var(--acw-color); font-size: 1.3rem; font-weight: bold;">M₁ = <span id="m-val1">1.47</span> Nm</span>
+                        </div>
+                    </div>
+
+                    <!-- Right Side (Clockwise) Controls -->
+                    <div class="control-panel panel-cw">
+                        <h3 style="color: var(--cw-color);">Right Side (Clockwise)</h3>
+                        
+                        <label>Mass 2 (m₂): <span id="val-m2">0.5</span> kg</label>
+                        <input type="range" id="slider-m2" min="0.1" max="2.0" step="0.1" value="0.6">
+                        
+                        <label>Position on Rule: <span id="val-pos2">75</span> cm mark</label>
+                        <input type="range" id="slider-pos2" min="51" max="100" step="1" value="75">
+                        
+                        <div class="live-formula">
+                            <strong>M₂ = F₂ × d₂</strong><br>
+                            M₂ = <span id="f-val2">5.88</span> N × <span id="d-val2">0.25</span> m<br>
+                            <span style="color:var(--cw-color); font-size: 1.3rem; font-weight: bold;">M₂ = <span id="m-val2">1.47</span> Nm</span>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+    </div>
+
+    <!-- STREAMING_CHUNK: Interactive Simulation Logic -->
+    <script>
+        const GRAVITY = 9.8; // m/s^2 (standard syllabus value)
+
+        // Setup JS Elements
+        const sliderM1 = document.getElementById('slider-m1');
+        const sliderPos1 = document.getElementById('slider-pos1');
+        const sliderM2 = document.getElementById('slider-m2');
+        const sliderPos2 = document.getElementById('slider-pos2');
+
+        const valM1 = document.getElementById('val-m1');
+        const valPos1 = document.getElementById('val-pos1');
+        const valM2 = document.getElementById('val-m2');
+        const valPos2 = document.getElementById('val-pos2');
+
+        // Formula Readouts
+        const fVal1 = document.getElementById('f-val1');
+        const dVal1 = document.getElementById('d-val1');
+        const mVal1 = document.getElementById('m-val1');
+        const fVal2 = document.getElementById('f-val2');
+        const dVal2 = document.getElementById('d-val2');
+        const mVal2 = document.getElementById('m-val2');
+
+        // Visual Elements
+        const metreRule = document.getElementById('metre-rule');
+        const line1 = document.getElementById('mass1-line');
+        const line2 = document.getElementById('mass2-line');
+        const expStatus = document.getElementById('exp-status');
+        
+        // Dynamic Arrow Elements
+        const forceArrow1 = document.getElementById('force1-arrow');
+        const forceArrow2 = document.getElementById('force2-arrow');
+        const distArrow1 = document.getElementById('dist1-arrow');
+        const distArrow2 = document.getElementById('dist2-arrow');
+        const fLabel1 = document.getElementById('flabel1');
+        const fLabel2 = document.getElementById('flabel2');
+        const dLabel1 = document.getElementById('dlabel1');
+        const dLabel2 = document.getElementById('dlabel2');
+
+        function runExperiment() {
+            // Calculate Physics Variables
+            const m1 = parseFloat(sliderM1.value);
+            const pos1 = parseFloat(sliderPos1.value);
+            const m2 = parseFloat(sliderM2.value);
+            const pos2 = parseFloat(sliderPos2.value);
+
+            // Update UI Slider labels
+            valM1.innerText = m1.toFixed(1);
+            valPos1.innerText = pos1;
+            valM2.innerText = m2.toFixed(1);
+            valPos2.innerText = pos2;
+
+            // Calculate Forces & Distances
+            const f1 = m1 * GRAVITY;
+            const f2 = m2 * GRAVITY;
+            const d1 = (50 - pos1) / 100;
+            const d2 = (pos2 - 50) / 100;
+
+            const moment1 = f1 * d1; // Anticlockwise
+            const moment2 = f2 * d2; // Clockwise
+
+            // Update Visual Positions and Arrows
+            line1.style.left = pos1 + '%';
+            line2.style.left = pos2 + '%';
+
+            // Scale Force Arrows (Map 0.1kg - 2.0kg to visual height scaling)
+            forceArrow1.style.height = (f1 * 5) + 'px';
+            forceArrow2.style.height = (f2 * 5) + 'px';
+            fLabel1.innerText = f1.toFixed(1) + 'N';
+            fLabel2.innerText = f2.toFixed(1) + 'N';
+
+            // Scale Distance Arrows (Map percentage relative to 50% center)
+            distArrow1.style.width = ((50 - pos1)) + '%';
+            distArrow2.style.width = ((pos2 - 50)) + '%';
+            dLabel1.innerText = d1.toFixed(2) + 'm';
+            dLabel2.innerText = d2.toFixed(2) + 'm';
+
+            // Update Formula Text Live
+            fVal1.innerText = f1.toFixed(2);
+            dVal1.innerText = d1.toFixed(2);
+            mVal1.innerText = moment1.toFixed(2);
+
+            fVal2.innerText = f2.toFixed(2);
+            dVal2.innerText = d2.toFixed(2);
+            mVal2.innerText = moment2.toFixed(2);
+
+            // Calculate and Apply Rotations for the Beam
+            let momentDiff = moment2 - moment1; 
+            // Scale difference for a realistic visual angle, clamp between -20 and 20 degrees
+            let angle = momentDiff * 5; 
+            if (angle > 20) angle = 20;
+            if (angle < -20) angle = -20;
+            
+            metreRule.style.transform = `rotate(${angle}deg)`;
+
+            // Counter-rotate the hanging masses so they always point straight down
+            line1.style.transform = `rotate(${-angle}deg)`;
+            line2.style.transform = `rotate(${-angle}deg)`;
+
+            // Status Update Logic
+            const tolerance = 0.05; // Acceptable tolerance for floating point calculations
+            if (Math.abs(momentDiff) <= tolerance) {
+                expStatus.innerHTML = `<span style="color:#2ed573">Rule is in Equilibrium!</span><br>M₁ (${moment1.toFixed(2)} Nm) = M₂ (${moment2.toFixed(2)} Nm)`;
+                metreRule.style.boxShadow = "0 0 20px rgba(46, 213, 115, 0.8)";
+            } else if (momentDiff > 0) {
+                expStatus.innerHTML = `<span style="color:#ff4757">Rule tilts Right (Clockwise).</span><br>M₂ > M₁`;
+                metreRule.style.boxShadow = "0 4px 10px rgba(0,0,0,0.5)";
+            } else {
+                expStatus.innerHTML = `<span style="color:#ff4757">Rule tilts Left (Anticlockwise).</span><br>M₁ > M₂`;
+                metreRule.style.boxShadow = "0 4px 10px rgba(0,0,0,0.5)";
+            }
+        }
+
+        // Attach event listeners responding to input changes dynamically
+        sliderM1.addEventListener('input', runExperiment);
+        sliderPos1.addEventListener('input', runExperiment);
+        sliderM2.addEventListener('input', runExperiment);
+        sliderPos2.addEventListener('input', runExperiment);
+
+        // Run simulation immediately on page load to establish initial state
+        window.onload = function() {
+            runExperiment();
+        };
+    </script>
+</body>
+      </html>
